@@ -6,8 +6,10 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.phoenixsiva.cleanscan.data.local.entity.DocumentEntity
+import com.phoenixsiva.cleanscan.data.local.entity.PageEntity
 import kotlinx.coroutines.flow.Flow
 
 data class DocumentSummary(
@@ -73,6 +75,15 @@ interface DocumentDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(document: DocumentEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPages(pages: List<PageEntity>)
+
+    @Transaction
+    suspend fun insertDocumentWithPages(document: DocumentEntity, pages: List<PageEntity>) {
+        upsert(document)
+        insertPages(pages)
+    }
 
     @Update
     suspend fun update(document: DocumentEntity)

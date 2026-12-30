@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 enum class ExportMessage {
     SAVED_TO_DEVICE,
     EXPORT_ERROR,
+    REORDER_ERROR,
     NO_PAGES,
     NO_SHARE_APP
 }
@@ -36,7 +37,8 @@ data class DocumentExportUiState(
     val selectedQuality: PdfQuality = PdfQuality.STANDARD,
     val isLoading: Boolean = true,
     val isExporting: Boolean = false,
-    val message: ExportMessage? = null
+    val isReordering: Boolean = false,
+    val message: ExportMessage? = null,
 )
 
 private data class ExportPrefs(
@@ -44,11 +46,12 @@ private data class ExportPrefs(
     val pageSize: PdfPageSize = PdfPageSize.A4,
     val quality: PdfQuality = PdfQuality.STANDARD,
     val isExporting: Boolean = false,
-    val message: ExportMessage? = null
+    val isReordering: Boolean = false,
+    val message: ExportMessage? = null,
 )
 
 class DocumentExportViewModel(
-    private val database: CleanScanDatabase,
+    database: CleanScanDatabase,
     private val documentId: String
 ) : ViewModel() {
 
@@ -59,16 +62,17 @@ class DocumentExportViewModel(
     val uiState: StateFlow<DocumentExportUiState> = combine(
         pageDao.observeForDocument(documentId),
         prefs
-    ) { pages, currentPrefs ->
+    ) { pages, (docName, pageSize, quality, isExporting, isReordering, message) ->
         DocumentExportUiState(
             documentId = documentId,
-            documentName = currentPrefs.documentName,
+            documentName = docName,
             pages = pages,
-            selectedPageSize = currentPrefs.pageSize,
-            selectedQuality = currentPrefs.quality,
+            selectedPageSize = pageSize,
+            selectedQuality = quality,
             isLoading = false,
-            isExporting = currentPrefs.isExporting,
-            message = currentPrefs.message
+            isExporting = isExporting,
+            isReordering = isReordering,
+            message = message
         )
     }.stateIn(
         scope = viewModelScope,
@@ -78,8 +82,7 @@ class DocumentExportViewModel(
 
     init {
         viewModelScope.launch {
-            val doc = documentDao.getById(documentId)
-            if (doc != null) {
+            documentDao.getById(documentId)?.let { doc ->
                 prefs.value = prefs.value.copy(documentName = doc.name)
             }
         }
@@ -114,6 +117,41 @@ class DocumentExportViewModel(
         }
     }
 
+    fun movePage(fromIndex: Int, direction: Int) {
+        val state = uiState.value
+        if (state.isExporting || state.isReordering) return
+
+        val toIndex = fromIndex + direction
+        if (fromIndex !in state.pages.indices || toIndex !in state.pages.indices) return
+
+        val reordered = state.pages.toMutableList().apply {
+            val moved = removeAt(fromIndex)
+            add(toIndex, moved)
+        }
+        val orderedIds = reordered.map { it.id }
+
+        prefs.value = prefs.value.copy(isReordering = true, message = null)
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    pageDao.replaceOrder(
+                        documentId = documentId,
+                        orderedPageIds = orderedIds,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                }
+            }
+            prefs.value = if (result.isSuccess) {
+                prefs.value.copy(isReordering = false)
+            } else {
+                prefs.value.copy(
+                    isReordering = false,
+                    message = ExportMessage.REORDER_ERROR
+                )
+            }
+        }
+    }
+
     fun deletePage(
         context: Context,
         page: PageEntity,
@@ -133,15 +171,11 @@ class DocumentExportViewModel(
                     ScanStorage.deleteDocumentFiles(appContext, documentId)
                     true
                 } else {
-                    remaining.forEachIndexed { index, existing ->
-                        if (existing.position != index) {
-                            pageDao.update(existing.copy(position = index))
-                        }
-                    }
-                    val doc = documentDao.getById(documentId)
-                    if (doc != null) {
-                        documentDao.update(doc.copy(updatedAt = System.currentTimeMillis()))
-                    }
+                    pageDao.replaceOrder(
+                        documentId = documentId,
+                        orderedPageIds = remaining.map { it.id },
+                        updatedAt = System.currentTimeMillis()
+                    )
                     false
                 }
             }
@@ -156,7 +190,7 @@ class DocumentExportViewModel(
         onShareIntentReady: (Intent) -> Unit
     ) {
         val state = uiState.value
-        if (state.isExporting) return
+        if (state.isExporting || state.isReordering) return
         if (state.pages.isEmpty()) {
             prefs.value = prefs.value.copy(message = ExportMessage.NO_PAGES)
             return
@@ -169,10 +203,12 @@ class DocumentExportViewModel(
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
+                    val orderedPages = pageDao.getForDocument(documentId)
+                    check(orderedPages.isNotEmpty()) { "No pages available to export." }
                     val pdfFile = PdfExporter.exportToCache(
                         context = appContext,
                         documentName = docName,
-                        pages = state.pages,
+                        pages = orderedPages,
                         pageSize = state.selectedPageSize,
                         quality = state.selectedQuality
                     )
@@ -201,7 +237,7 @@ class DocumentExportViewModel(
         targetUri: Uri
     ) {
         val state = uiState.value
-        if (state.isExporting) return
+        if (state.isExporting || state.isReordering) return
         if (state.pages.isEmpty()) {
             prefs.value = prefs.value.copy(message = ExportMessage.NO_PAGES)
             return
@@ -213,11 +249,14 @@ class DocumentExportViewModel(
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val stream = appContext.contentResolver.openOutputStream(targetUri)
+                    val orderedPages = pageDao.getForDocument(documentId)
+                    check(orderedPages.isNotEmpty()) { "No pages available to export." }
+                    val stream = appContext.contentResolver.openOutputStream(targetUri, "wt")
+                        ?: appContext.contentResolver.openOutputStream(targetUri)
                         ?: error("Unable to open output stream for selected URI.")
                     stream.use { output ->
                         PdfExporter.writePdf(
-                            pages = state.pages,
+                            pages = orderedPages,
                             pageSize = state.selectedPageSize,
                             quality = state.selectedQuality,
                             outputStream = output

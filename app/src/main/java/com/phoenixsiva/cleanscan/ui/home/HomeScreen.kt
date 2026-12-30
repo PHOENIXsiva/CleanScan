@@ -1,5 +1,7 @@
 package com.phoenixsiva.cleanscan.ui.home
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,14 +43,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -73,11 +78,34 @@ fun HomeRoute(
     viewModel: HomeViewModel,
     onScanClick: () -> Unit,
     onDocumentClick: (DocumentSummary) -> Unit,
+    onSingleImageImported: (copiedPath: String) -> Unit,
+    onDocumentImported: (documentId: String, documentName: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+
+    val importPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.importImages(
+                context = context,
+                uris = uris,
+                onSingleImageReady = onSingleImageImported,
+                onDocumentReady = onDocumentImported
+            )
+        }
+    }
+
+    val importErrorMsg = stringResource(R.string.import_error)
+    LaunchedEffect(uiState.importError, importErrorMsg) {
+        if (uiState.importError) {
+            snackbarHostState.showSnackbar(importErrorMsg)
+            viewModel.clearImportError()
+        }
+    }
 
     HomeScreen(
         uiState = uiState,
@@ -85,6 +113,7 @@ fun HomeRoute(
         onToggleSortOrder = viewModel::toggleSortOrder,
         onToggleViewMode = viewModel::toggleViewMode,
         onScanClick = onScanClick,
+        onImportClick = { importPickerLauncher.launch(arrayOf("image/*")) },
         onDocumentClick = onDocumentClick,
         onRenameDocument = viewModel::renameDocument,
         onTogglePin = viewModel::togglePin,
@@ -100,6 +129,7 @@ fun HomeScreen(
     onToggleSortOrder: () -> Unit,
     onToggleViewMode: () -> Unit,
     onScanClick: () -> Unit,
+    onImportClick: () -> Unit,
     onDocumentClick: (DocumentSummary) -> Unit,
     onRenameDocument: (documentId: String, newName: String) -> Unit,
     onTogglePin: (DocumentSummary) -> Unit,
@@ -158,28 +188,72 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onScanClick,
-                shape = RoundedCornerShape(radius.fab),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                elevation = FloatingActionButtonDefaults.elevation(
-                    defaultElevation = 4.dp,
-                    pressedElevation = 8.dp
-                ),
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_document_scanner),
-                        contentDescription = null
-                    )
-                },
-                text = {
-                    Text(
-                        text = stringResource(R.string.scan_action),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            )
+            val importCd = stringResource(R.string.import_files_action)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm + spacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ExtendedFloatingActionButton(
+                    onClick = { if (!uiState.isImporting) onImportClick() },
+                    shape = RoundedCornerShape(radius.fab),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 3.dp,
+                        pressedElevation = 6.dp
+                    ),
+                    modifier = Modifier.semantics { contentDescription = importCd },
+                    icon = {
+                        if (uiState.isImporting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_upload_file),
+                                contentDescription = null
+                            )
+                        }
+                    },
+                    text = {
+                        Text(
+                            text = stringResource(
+                                if (uiState.isImporting) {
+                                    R.string.import_in_progress
+                                } else {
+                                    R.string.import_files_short
+                                }
+                            ),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                )
+
+                ExtendedFloatingActionButton(
+                    onClick = { if (!uiState.isImporting) onScanClick() },
+                    shape = RoundedCornerShape(radius.fab),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 4.dp,
+                        pressedElevation = 8.dp
+                    ),
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_document_scanner),
+                            contentDescription = null
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.scan_action),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                )
+            }
         }
     ) { innerPadding ->
         Box(
@@ -816,6 +890,7 @@ private fun HomeScreenEmptyPreview() {
             onToggleSortOrder = {},
             onToggleViewMode = {},
             onScanClick = {},
+            onImportClick = {},
             onDocumentClick = {},
             onRenameDocument = { _, _ -> },
             onTogglePin = {},
@@ -838,6 +913,7 @@ private fun HomeScreenListPreview() {
             onToggleSortOrder = {},
             onToggleViewMode = {},
             onScanClick = {},
+            onImportClick = {},
             onDocumentClick = {},
             onRenameDocument = { _, _ -> },
             onTogglePin = {},
@@ -860,6 +936,7 @@ private fun HomeScreenGridDarkPreview() {
             onToggleSortOrder = {},
             onToggleViewMode = {},
             onScanClick = {},
+            onImportClick = {},
             onDocumentClick = {},
             onRenameDocument = { _, _ -> },
             onTogglePin = {},

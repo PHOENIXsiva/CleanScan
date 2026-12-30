@@ -81,6 +81,15 @@
     <string name="export_empty_doc_title">No pages in this document</string>
     <string name="export_empty_doc_subtitle">Tap Add page to scan a page with the camera.</string>
     <string name="export_rename_cd">Rename document</string>
+    <string name="export_move_left_cd">Move page %1$d left</string>
+    <string name="export_move_right_cd">Move page %1$d right</string>
+    <string name="export_reorder_error">Could not save page order. Please try again.</string>
+
+    <!-- Import from Files -->
+    <string name="import_files_action">Import from Files</string>
+    <string name="import_files_short">Import</string>
+    <string name="import_in_progress">Importing images…</string>
+    <string name="import_error">Could not import the selected image(s). Please try again.</string>
 
     <plurals name="page_count">
         <item quantity="one">%d page</item>

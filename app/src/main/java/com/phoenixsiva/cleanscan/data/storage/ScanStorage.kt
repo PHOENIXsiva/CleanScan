@@ -1,17 +1,40 @@
 package com.phoenixsiva.cleanscan.data.storage
 
 import android.content.Context
+import android.net.Uri
 import java.io.File
+import java.io.FileOutputStream
 import java.util.UUID
 
 object ScanStorage {
     private const val SCANS_DIR = "scans"
+    private const val PENDING_DIR = "pending"
     private const val EXPORTS_DIR = "exports"
     private val UNSAFE_FILE_CHARS = Regex("[^A-Za-z0-9._-]+")
 
     fun createTempCaptureFile(context: Context): File {
         val dir = File(context.cacheDir, SCANS_DIR).apply { mkdirs() }
         return File(dir, "raw_${UUID.randomUUID()}.jpg")
+    }
+
+    fun createPendingImportFile(context: Context): File {
+        val dir = File(File(context.filesDir, SCANS_DIR), PENDING_DIR).apply { mkdirs() }
+        return File(dir, "import_${UUID.randomUUID()}.jpg")
+    }
+
+    fun copyUriToFile(context: Context, uri: Uri, destFile: File) {
+        destFile.parentFile?.mkdirs()
+        val inputStream = context.contentResolver.openInputStream(uri)
+            ?: error("Unable to open input stream for selected file.")
+        inputStream.use { input ->
+            FileOutputStream(destFile).use { output ->
+                input.copyTo(output)
+                output.flush()
+            }
+        }
+        check(destFile.exists() && destFile.length() > 0L) {
+            "Imported file is empty."
+        }
     }
 
     fun documentDir(context: Context, documentId: String): File {

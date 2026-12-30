@@ -79,12 +79,12 @@ fun CropEnhanceRoute(
     viewModel: CropEnhanceViewModel,
     onSaved: (documentId: String) -> Unit,
     onRetake: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isFromImport: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-
     val saveErrorMessage = stringResource(R.string.crop_save_error)
 
     LaunchedEffect(uiState.saveError, saveErrorMessage) {
@@ -97,6 +97,7 @@ fun CropEnhanceRoute(
     CropEnhanceScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
+        isFromImport = isFromImport,
         onCornerChange = viewModel::updateCorner,
         onFilterSelect = viewModel::selectFilter,
         onRotateClick = viewModel::rotate90,
@@ -123,6 +124,7 @@ fun CropEnhanceScreen(
     onRetakeClick: () -> Unit,
     onSaveClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isFromImport: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val spacing = CleanScanTheme.spacing
@@ -234,7 +236,9 @@ fun CropEnhanceScreen(
                                 .height(48.dp)
                         ) {
                             Text(
-                                text = stringResource(R.string.crop_retake),
+                                text = stringResource(
+                                    if (isFromImport) R.string.action_cancel else R.string.crop_retake
+                                ),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = Color.White
                             )
@@ -304,7 +308,11 @@ fun CropEnhanceScreen(
                             onClick = onRetakeClick,
                             shape = RoundedCornerShape(radius.button)
                         ) {
-                            Text(stringResource(R.string.crop_retake))
+                            Text(
+                                stringResource(
+                                    if (isFromImport) R.string.action_cancel else R.string.crop_retake
+                                )
+                            )
                         }
                     }
                 }

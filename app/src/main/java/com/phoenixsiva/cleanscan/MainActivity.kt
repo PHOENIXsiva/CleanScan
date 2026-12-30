@@ -29,6 +29,9 @@ private const val ROUTE_CAMERA = "camera"
 private const val ROUTE_CROP = "crop"
 private const val ROUTE_EXPORT = "export"
 
+private const val CROP_SOURCE_CAMERA = "camera"
+private const val CROP_SOURCE_IMPORT = "import"
+
 class MainActivity : ComponentActivity() {
 
     private val database: CleanScanDatabase by lazy {
@@ -64,6 +67,7 @@ private fun CleanScanApp(
     var activeDocumentId by rememberSaveable { mutableStateOf<String?>(null) }
     var activeDocumentName by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCapturePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var cropSource by rememberSaveable { mutableStateOf(CROP_SOURCE_CAMERA) }
 
     when (currentRoute) {
         ROUTE_HOME -> {
@@ -73,11 +77,25 @@ private fun CleanScanApp(
                     activeDocumentId = null
                     activeDocumentName = null
                     pendingCapturePath = null
+                    cropSource = CROP_SOURCE_CAMERA
                     currentRoute = ROUTE_CAMERA
                 },
                 onDocumentClick = { document ->
                     activeDocumentId = document.id
                     activeDocumentName = document.name
+                    currentRoute = ROUTE_EXPORT
+                },
+                onSingleImageImported = { copiedPath ->
+                    activeDocumentId = null
+                    activeDocumentName = null
+                    pendingCapturePath = copiedPath
+                    cropSource = CROP_SOURCE_IMPORT
+                    currentRoute = ROUTE_CROP
+                },
+                onDocumentImported = { docId, docName ->
+                    activeDocumentId = docId
+                    activeDocumentName = docName
+                    pendingCapturePath = null
                     currentRoute = ROUTE_EXPORT
                 }
             )
@@ -97,6 +115,7 @@ private fun CleanScanApp(
                 targetDocumentName = activeDocumentName,
                 onImageCaptured = { imagePath ->
                     pendingCapturePath = imagePath
+                    cropSource = CROP_SOURCE_CAMERA
                     currentRoute = ROUTE_CROP
                 },
                 onClose = navigateBackFromCamera
@@ -108,12 +127,13 @@ private fun CleanScanApp(
             if (capturePath.isNullOrBlank()) {
                 currentRoute = ROUTE_HOME
             } else {
-                val returnToCamera = {
+                val isFromImport = cropSource == CROP_SOURCE_IMPORT
+                val returnBack = {
                     ScanStorage.deleteFileQuietly(capturePath)
                     pendingCapturePath = null
-                    currentRoute = ROUTE_CAMERA
+                    currentRoute = if (isFromImport) ROUTE_HOME else ROUTE_CAMERA
                 }
-                BackHandler(onBack = returnToCamera)
+                BackHandler(onBack = returnBack)
 
                 val cropViewModel = remember(capturePath, activeDocumentId) {
                     val factory = CropEnhanceViewModel.factory(
@@ -129,12 +149,13 @@ private fun CleanScanApp(
 
                 CropEnhanceRoute(
                     viewModel = cropViewModel,
+                    isFromImport = isFromImport,
                     onSaved = { savedDocumentId ->
                         pendingCapturePath = null
                         activeDocumentId = savedDocumentId
                         currentRoute = ROUTE_EXPORT
                     },
-                    onRetake = returnToCamera
+                    onRetake = returnBack
                 )
             }
         }
@@ -169,6 +190,7 @@ private fun CleanScanApp(
                         activeDocumentId = targetId
                         activeDocumentName = targetName
                         pendingCapturePath = null
+                        cropSource = CROP_SOURCE_CAMERA
                         currentRoute = ROUTE_CAMERA
                     }
                 )

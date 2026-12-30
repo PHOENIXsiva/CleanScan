@@ -92,6 +92,7 @@ fun DocumentExportRoute(
 
     val savedMsg = stringResource(R.string.export_saved_success)
     val errorMsg = stringResource(R.string.export_error)
+    val reorderErrorMsg = stringResource(R.string.export_reorder_error)
     val noPagesMsg = stringResource(R.string.export_no_pages)
     val noShareAppMsg = stringResource(R.string.export_no_share_app)
     val shareChooserTitle = stringResource(R.string.export_share_chooser_title)
@@ -100,6 +101,7 @@ fun DocumentExportRoute(
         val messageText = when (uiState.message) {
             ExportMessage.SAVED_TO_DEVICE -> savedMsg
             ExportMessage.EXPORT_ERROR -> errorMsg
+            ExportMessage.REORDER_ERROR -> reorderErrorMsg
             ExportMessage.NO_PAGES -> noPagesMsg
             ExportMessage.NO_SHARE_APP -> noShareAppMsg
             null -> null
@@ -116,6 +118,8 @@ fun DocumentExportRoute(
         onBackClick = onBack,
         onAddPageClick = { onAddPage(uiState.documentId, uiState.documentName) },
         onRenameDocument = viewModel::renameDocument,
+        onMovePageLeft = { index -> viewModel.movePage(index, direction = -1) },
+        onMovePageRight = { index -> viewModel.movePage(index, direction = 1) },
         onDeletePage = { page ->
             viewModel.deletePage(
                 context = context,
@@ -150,6 +154,8 @@ fun DocumentExportScreen(
     onBackClick: () -> Unit,
     onAddPageClick: () -> Unit,
     onRenameDocument: (String) -> Unit,
+    onMovePageLeft: (index: Int) -> Unit,
+    onMovePageRight: (index: Int) -> Unit,
     onDeletePage: (PageEntity) -> Unit,
     onPageSizeSelect: (PdfPageSize) -> Unit,
     onQualitySelect: (PdfQuality) -> Unit,
@@ -165,6 +171,7 @@ fun DocumentExportScreen(
     var pendingDeletePage by remember { mutableStateOf<Pair<Int, PageEntity>?>(null) }
 
     val titleText = uiState.documentName.ifBlank { stringResource(R.string.export_default_title) }
+    val controlsEnabled = !uiState.isExporting && !uiState.isReordering
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -211,7 +218,7 @@ fun DocumentExportScreen(
                     }
                     IconButton(
                         onClick = onAddPageClick,
-                        enabled = !uiState.isExporting
+                        enabled = controlsEnabled
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_add),
@@ -254,13 +261,17 @@ fun DocumentExportScreen(
                         ExportPageCard(
                             pageNumber = index + 1,
                             page = page,
-                            enabled = !uiState.isExporting,
+                            canMoveLeft = controlsEnabled && index > 0,
+                            canMoveRight = controlsEnabled && index < uiState.pages.lastIndex,
+                            deleteEnabled = controlsEnabled,
+                            onMoveLeftClick = { onMovePageLeft(index) },
+                            onMoveRightClick = { onMovePageRight(index) },
                             onDeleteClick = { pendingDeletePage = (index + 1) to page }
                         )
                     }
                     item(key = "add_page_card") {
                         AddPageCard(
-                            enabled = !uiState.isExporting,
+                            enabled = controlsEnabled,
                             onClick = onAddPageClick
                         )
                     }
@@ -308,21 +319,21 @@ fun DocumentExportScreen(
                             FilterChip(
                                 selected = uiState.selectedPageSize == PdfPageSize.A4,
                                 onClick = { onPageSizeSelect(PdfPageSize.A4) },
-                                enabled = !uiState.isExporting,
+                                enabled = controlsEnabled,
                                 label = { Text(stringResource(R.string.export_page_size_a4)) },
                                 shape = RoundedCornerShape(radius.button)
                             )
                             FilterChip(
                                 selected = uiState.selectedPageSize == PdfPageSize.LETTER,
                                 onClick = { onPageSizeSelect(PdfPageSize.LETTER) },
-                                enabled = !uiState.isExporting,
+                                enabled = controlsEnabled,
                                 label = { Text(stringResource(R.string.export_page_size_letter)) },
                                 shape = RoundedCornerShape(radius.button)
                             )
                             FilterChip(
                                 selected = uiState.selectedPageSize == PdfPageSize.FIT_IMAGE,
                                 onClick = { onPageSizeSelect(PdfPageSize.FIT_IMAGE) },
-                                enabled = !uiState.isExporting,
+                                enabled = controlsEnabled,
                                 label = { Text(stringResource(R.string.export_page_size_fit)) },
                                 shape = RoundedCornerShape(radius.button)
                             )
@@ -339,14 +350,14 @@ fun DocumentExportScreen(
                             FilterChip(
                                 selected = uiState.selectedQuality == PdfQuality.STANDARD,
                                 onClick = { onQualitySelect(PdfQuality.STANDARD) },
-                                enabled = !uiState.isExporting,
+                                enabled = controlsEnabled,
                                 label = { Text(stringResource(R.string.export_quality_standard)) },
                                 shape = RoundedCornerShape(radius.button)
                             )
                             FilterChip(
                                 selected = uiState.selectedQuality == PdfQuality.COMPACT,
                                 onClick = { onQualitySelect(PdfQuality.COMPACT) },
-                                enabled = !uiState.isExporting,
+                                enabled = controlsEnabled,
                                 label = { Text(stringResource(R.string.export_quality_compact)) },
                                 shape = RoundedCornerShape(radius.button)
                             )
@@ -364,7 +375,7 @@ fun DocumentExportScreen(
             ) {
                 Button(
                     onClick = onSharePdfClick,
-                    enabled = uiState.pages.isNotEmpty() && !uiState.isExporting,
+                    enabled = uiState.pages.isNotEmpty() && controlsEnabled,
                     shape = RoundedCornerShape(radius.button),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -397,7 +408,7 @@ fun DocumentExportScreen(
 
                 OutlinedButton(
                     onClick = onSavePdfToDeviceClick,
-                    enabled = uiState.pages.isNotEmpty() && !uiState.isExporting,
+                    enabled = uiState.pages.isNotEmpty() && controlsEnabled,
                     shape = RoundedCornerShape(radius.button),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
@@ -481,7 +492,11 @@ fun DocumentExportScreen(
 private fun ExportPageCard(
     pageNumber: Int,
     page: PageEntity,
-    enabled: Boolean,
+    canMoveLeft: Boolean,
+    canMoveRight: Boolean,
+    deleteEnabled: Boolean,
+    onMoveLeftClick: () -> Unit,
+    onMoveRightClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     val radius = CleanScanTheme.radius
@@ -490,63 +505,106 @@ private fun ExportPageCard(
 
     Surface(
         shape = RoundedCornerShape(radius.card),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.size(width = 148.dp, height = 204.dp)
+        modifier = Modifier.size(width = 160.dp, height = 244.dp)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            LocalFileImage(
-                path = imagePath,
-                maxDimension = 512,
-                contentDescription = stringResource(R.string.export_page_number, pageNumber),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-                fallback = {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_document),
-                            contentDescription = null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            )
-
-            IconButton(
-                onClick = onDeleteClick,
-                enabled = enabled,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(spacing.xs)
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f))
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_close),
-                    contentDescription = stringResource(R.string.export_delete_page_cd, pageNumber),
-                    tint = Color.White,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-
+        Column(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(spacing.sm)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
-                    .padding(horizontal = spacing.sm, vertical = 2.dp)
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
+                LocalFileImage(
+                    path = imagePath,
+                    maxDimension = 512,
+                    contentDescription = stringResource(R.string.export_page_number, pageNumber),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    fallback = {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_document),
+                                contentDescription = null,
+                                modifier = Modifier.size(40.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                )
+
+                IconButton(
+                    onClick = onDeleteClick,
+                    enabled = deleteEnabled,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(spacing.xs)
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.export_delete_page_cd, pageNumber),
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = spacing.xs, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(
+                    onClick = onMoveLeftClick,
+                    enabled = canMoveLeft,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_chevron_left),
+                        contentDescription = stringResource(R.string.export_move_left_cd, pageNumber),
+                        modifier = Modifier.size(20.dp),
+                        tint = if (canMoveLeft) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                        }
+                    )
+                }
+
                 Text(
                     text = stringResource(R.string.export_page_number, pageNumber),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+
+                IconButton(
+                    onClick = onMoveRightClick,
+                    enabled = canMoveRight,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_chevron_right),
+                        contentDescription = stringResource(R.string.export_move_right_cd, pageNumber),
+                        modifier = Modifier.size(20.dp),
+                        tint = if (canMoveRight) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                        }
+                    )
+                }
             }
         }
     }
@@ -566,7 +624,7 @@ private fun AddPageCard(
         shape = RoundedCornerShape(radius.card),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-        modifier = Modifier.size(width = 132.dp, height = 204.dp)
+        modifier = Modifier.size(width = 132.dp, height = 244.dp)
     ) {
         Column(
             modifier = Modifier
@@ -714,6 +772,8 @@ private fun DocumentExportScreenPreview() {
             onBackClick = {},
             onAddPageClick = {},
             onRenameDocument = {},
+            onMovePageLeft = {},
+            onMovePageRight = {},
             onDeletePage = {},
             onPageSizeSelect = {},
             onQualitySelect = {},
