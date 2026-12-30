@@ -13,15 +13,75 @@
     <string name="action_rename">Rename</string>
     <string name="action_pin">Pin</string>
     <string name="action_unpin">Unpin</string>
+    <string name="action_export_pdf">Export PDF</string>
     <string name="action_delete">Delete</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_save">Save</string>
+    <string name="action_back_cd">Back</string>
+    <string name="action_close_cd">Close</string>
     <string name="rename_dialog_title">Rename document</string>
     <string name="rename_field_label">Document name</string>
     <string name="delete_dialog_title">Delete document?</string>
     <string name="delete_dialog_message">“%1$s” and all of its pages will be permanently deleted from this device.</string>
-    <string name="scan_coming_soon">Camera scanner will be added in the next step.</string>
-    <string name="open_doc_coming_soon">Document viewer for “%1$s” will be added in a later step.</string>
+
+    <!-- S02: Camera Capture -->
+    <string name="camera_permission_title">Camera access needed</string>
+    <string name="camera_permission_rationale">CleanScan needs camera permission to capture documents. All photos stay stored privately on your device.</string>
+    <string name="camera_permission_denied">Camera permission is blocked. Enable it in Settings to scan documents.</string>
+    <string name="camera_grant_permission">Allow Camera</string>
+    <string name="camera_open_settings">Open Settings</string>
+    <string name="camera_flash_off">Flash off</string>
+    <string name="camera_flash_on">Flash on</string>
+    <string name="camera_flash_auto">Flash auto</string>
+    <string name="camera_flash_unavailable">Flash unavailable</string>
+    <string name="camera_shutter_cd">Capture page</string>
+    <string name="camera_capturing">Capturing…</string>
+    <string name="camera_init_error">Unable to start camera on this device.</string>
+    <string name="camera_capture_error">Could not capture photo. Please try again.</string>
+    <string name="camera_adding_page_hint">Adding page to “%1$s”</string>
+    <string name="camera_frame_hint">Align document inside the frame</string>
+
+    <!-- S03: Crop & Enhance -->
+    <string name="crop_title">Crop &amp; Enhance</string>
+    <string name="crop_retake">Retake</string>
+    <string name="crop_rotate_cd">Rotate 90 degrees</string>
+    <string name="crop_reset_cd">Reset crop to full frame</string>
+    <string name="crop_handle_cd">Crop corner %1$s</string>
+    <string name="crop_saving">Saving…</string>
+    <string name="crop_load_error">Could not load captured image.</string>
+    <string name="crop_save_error">Could not save page. Please try again.</string>
+    <string name="filter_original">Original</string>
+    <string name="filter_bw">B&amp;W</string>
+    <string name="filter_enhanced">Enhanced</string>
+
+    <!-- S08: Document & PDF Export -->
+    <string name="export_default_title">Document</string>
+    <string name="export_add_page">Add page</string>
+    <string name="export_delete_page_cd">Delete page %1$d</string>
+    <string name="export_delete_page_title">Delete page %1$d?</string>
+    <string name="export_delete_page_message">This page will be permanently removed from the document.</string>
+    <string name="export_delete_last_page_message">This is the only page. Deleting it will also delete the document.</string>
+    <string name="export_page_number">Page %1$d</string>
+    <string name="export_section_title">PDF export settings</string>
+    <string name="export_page_size_label">Page size</string>
+    <string name="export_page_size_a4">A4</string>
+    <string name="export_page_size_letter">Letter</string>
+    <string name="export_page_size_fit">Fit image</string>
+    <string name="export_quality_label">Quality</string>
+    <string name="export_quality_standard">Standard</string>
+    <string name="export_quality_compact">Compact</string>
+    <string name="export_share_pdf">Export &amp; Share PDF</string>
+    <string name="export_save_pdf">Save PDF to device</string>
+    <string name="export_generating">Generating PDF…</string>
+    <string name="export_share_chooser_title">Share PDF</string>
+    <string name="export_saved_success">PDF saved successfully.</string>
+    <string name="export_error">Could not generate PDF. Please try again.</string>
+    <string name="export_no_pages">Add at least one page before exporting a PDF.</string>
+    <string name="export_no_share_app">No app available to share this PDF.</string>
+    <string name="export_empty_doc_title">No pages in this document</string>
+    <string name="export_empty_doc_subtitle">Tap Add page to scan a page with the camera.</string>
+    <string name="export_rename_cd">Rename document</string>
+
     <plurals name="page_count">
         <item quantity="one">%d page</item>
         <item quantity="other">%d pages</item>

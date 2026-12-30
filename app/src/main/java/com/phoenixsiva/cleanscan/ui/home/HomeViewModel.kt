@@ -1,10 +1,13 @@
 package com.phoenixsiva.cleanscan.ui.home
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.phoenixsiva.cleanscan.data.local.dao.DocumentDao
 import com.phoenixsiva.cleanscan.data.local.dao.DocumentSummary
+import com.phoenixsiva.cleanscan.data.storage.ScanStorage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -99,9 +102,11 @@ class HomeViewModel(
         }
     }
 
-    fun deleteDocument(documentId: String) {
-        viewModelScope.launch {
+    fun deleteDocument(context: Context, documentId: String) {
+        val appContext = context.applicationContext
+        viewModelScope.launch(Dispatchers.IO) {
             documentDao.deleteById(documentId)
+            ScanStorage.deleteDocumentFiles(appContext, documentId)
         }
     }
 

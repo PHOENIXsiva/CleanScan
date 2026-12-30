@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -59,8 +60,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.phoenixsiva.cleanscan.R
 import com.phoenixsiva.cleanscan.data.local.dao.DocumentSummary
+import com.phoenixsiva.cleanscan.ui.components.LocalFileImage
 import com.phoenixsiva.cleanscan.ui.theme.CleanScanTheme
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -70,11 +71,12 @@ import java.util.Locale
 @Composable
 fun HomeRoute(
     viewModel: HomeViewModel,
+    onScanClick: () -> Unit,
+    onDocumentClick: (DocumentSummary) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     HomeScreen(
@@ -82,21 +84,11 @@ fun HomeRoute(
         snackbarHostState = snackbarHostState,
         onToggleSortOrder = viewModel::toggleSortOrder,
         onToggleViewMode = viewModel::toggleViewMode,
-        onScanClick = {
-            scope.launch {
-                snackbarHostState.showSnackbar(context.getString(R.string.scan_coming_soon))
-            }
-        },
-        onDocumentClick = { document ->
-            scope.launch {
-                snackbarHostState.showSnackbar(
-                    context.getString(R.string.open_doc_coming_soon, document.name)
-                )
-            }
-        },
+        onScanClick = onScanClick,
+        onDocumentClick = onDocumentClick,
         onRenameDocument = viewModel::renameDocument,
         onTogglePin = viewModel::togglePin,
-        onDeleteDocument = viewModel::deleteDocument,
+        onDeleteDocument = { documentId: String -> viewModel.deleteDocument(context, documentId) },
         modifier = modifier
     )
 }
@@ -389,7 +381,7 @@ private fun DocumentListCard(
                 .padding(spacing.sm + spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Thumbnail placeholder
+            // Thumbnail preview
             Box(
                 modifier = Modifier
                     .size(width = 52.dp, height = 68.dp)
@@ -397,11 +389,20 @@ private fun DocumentListCard(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_document),
+                LocalFileImage(
+                    path = document.thumbnailPath,
+                    maxDimension = 256,
                     contentDescription = null,
-                    modifier = Modifier.size(28.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    fallback = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_document),
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 )
             }
 
@@ -450,6 +451,7 @@ private fun DocumentListCard(
 
             DocumentOverflowMenu(
                 document = document,
+                onExportClick = onClick,
                 onRenameClick = onRenameClick,
                 onTogglePinClick = onTogglePinClick,
                 onDeleteClick = onDeleteClick
@@ -483,13 +485,25 @@ private fun DocumentGridCard(
                     .aspectRatio(0.85f)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_document),
+                LocalFileImage(
+                    path = document.thumbnailPath,
+                    maxDimension = 384,
                     contentDescription = null,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .align(Alignment.Center),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    fallback = {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_document),
+                                contentDescription = null,
+                                modifier = Modifier.size(44.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 )
 
                 if (document.pinned) {
@@ -555,6 +569,7 @@ private fun DocumentGridCard(
                 }
                 DocumentOverflowMenu(
                     document = document,
+                    onExportClick = onClick,
                     onRenameClick = onRenameClick,
                     onTogglePinClick = onTogglePinClick,
                     onDeleteClick = onDeleteClick
@@ -567,6 +582,7 @@ private fun DocumentGridCard(
 @Composable
 private fun DocumentOverflowMenu(
     document: DocumentSummary,
+    onExportClick: () -> Unit,
     onRenameClick: () -> Unit,
     onTogglePinClick: () -> Unit,
     onDeleteClick: () -> Unit
@@ -587,6 +603,20 @@ private fun DocumentOverflowMenu(
             onDismissRequest = { expanded = false },
             containerColor = MaterialTheme.colorScheme.surface
         ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_export_pdf)) },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_pdf),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                onClick = {
+                    expanded = false
+                    onExportClick()
+                }
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_rename)) },
                 leadingIcon = {
