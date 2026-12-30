@@ -1,0 +1,37 @@
+package com.phoenixsiva.cleanscan.data.local.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+@Entity(
+    tableName = "folders",
+    foreignKeys = [
+        ForeignKey(
+            entity = FolderEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["parent_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["parent_id"], name = "idx_folders_parent")
+    ]
+)
+data class FolderEntity(
+    @PrimaryKey
+    val id: String,
+    @ColumnInfo(name = "parent_id")
+    val parentId: String? = null,
+    val name: String,
+    @ColumnInfo(name = "color_hex", defaultValue = "'#4A6CF7'")
+    val colorHex: String = "#4A6CF7",
+    @ColumnInfo(defaultValue = "0")
+    val locked: Boolean = false,
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long
+)

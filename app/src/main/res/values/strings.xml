@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">CleanScan</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_toggle_cd">Toggle sort order</string>
+    <string name="switch_to_grid_cd">Switch to grid view</string>
+    <string name="switch_to_list_cd">Switch to list view</string>
+    <string name="scan_action">Scan</string>
+    <string name="empty_title">No documents yet</string>
+    <string name="empty_subtitle">Tap Scan to capture your first document. Everything stays stored privately on your device.</string>
+    <string name="document_options_cd">Document options for %1$s</string>
+    <string name="document_pinned_cd">Pinned</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="rename_dialog_title">Rename document</string>
+    <string name="rename_field_label">Document name</string>
+    <string name="delete_dialog_title">Delete document?</string>
+    <string name="delete_dialog_message">“%1$s” and all of its pages will be permanently deleted from this device.</string>
+    <string name="scan_coming_soon">Camera scanner will be added in the next step.</string>
+    <string name="open_doc_coming_soon">Document viewer for “%1$s” will be added in a later step.</string>
+    <plurals name="page_count">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+</resources>
